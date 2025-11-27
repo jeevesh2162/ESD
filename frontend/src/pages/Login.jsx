@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import Alert from '../components/Alert';
 
@@ -7,18 +7,13 @@ function Login() {
     const [alert, setAlert] = useState(null);
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
 
-    const handleMockLogin = async () => {
-        setLoading(true);
-        try {
-            await authAPI.mockLogin();
-            navigate('/');
-        } catch (error) {
-            setAlert({ type: 'error', message: 'Mock login failed. Please try again.' });
-        } finally {
-            setLoading(false);
+    useEffect(() => {
+        if (searchParams.get('error') === 'true') {
+            setAlert({ type: 'error', message: 'User not found. Please contact admin.' });
         }
-    };
+    }, [searchParams]);
 
     const handleGoogleLogin = () => {
         window.location.href = '/oauth2/authorization/google';
@@ -77,37 +72,7 @@ function Login() {
                     Sign in with Google
                 </button>
 
-                <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    margin: '1.5rem 0',
-                    gap: '1rem'
-                }}>
-                    <hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--gray-300)' }} />
-                    <span className="text-muted" style={{ fontSize: '0.875rem' }}>OR</span>
-                    <hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--gray-300)' }} />
-                </div>
 
-                <button
-                    onClick={handleMockLogin}
-                    className="btn btn-secondary w-full"
-                    disabled={loading}
-                >
-                    {loading ? (
-                        <>
-                            <div className="spinner" style={{ width: '20px', height: '20px', borderWidth: '2px' }}></div>
-                            Logging in...
-                        </>
-                    ) : (
-                        <>
-                            🔧 Dev Login (Mock)
-                        </>
-                    )}
-                </button>
-
-                <p className="text-muted mt-3" style={{ fontSize: '0.75rem' }}>
-                    Use mock login for development and testing purposes
-                </p>
             </div>
         </div>
     );

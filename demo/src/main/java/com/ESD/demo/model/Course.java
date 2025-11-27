@@ -38,4 +38,7 @@ public class Course {
     private Integer credits;
 
     private Integer capacity;
+
+    @OneToMany(mappedBy = "course", fetch = FetchType.EAGER)
+    private List<CoursePrerequisite> prerequisites;
 }

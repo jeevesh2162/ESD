@@ -17,9 +17,6 @@ function Navbar({ user }) {
                         {user && (
                             <>
                                 <span style={{ color: 'white' }}>{user.name || user.email}</span>
-                                <Link to="/admin" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.2)', color: 'white' }}>
-                                    Admin
-                                </Link>
                                 <button onClick={handleLogout} className="btn btn-sm" style={{ background: 'white', color: 'var(--primary)' }}>
                                     Logout
                                 </button>

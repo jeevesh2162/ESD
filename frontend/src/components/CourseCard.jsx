@@ -1,7 +1,7 @@
 function CourseCard({ course, isSelected, isLocked, missingPrereqs, onToggle }) {
     const handleChange = (e) => {
         if (!isLocked) {
-            onToggle(course.id, e.target.checked);
+            onToggle(course.courseId, e.target.checked);
         }
     };
 
@@ -14,12 +14,12 @@ function CourseCard({ course, isSelected, isLocked, missingPrereqs, onToggle }) 
                     checked={isSelected}
                     disabled={isLocked}
                     onChange={handleChange}
-                    id={`course-${course.id}`}
+                    id={`course-${course.courseId}`}
                 />
-                <label htmlFor={`course-${course.id}`} style={{ flex: 1, cursor: isLocked ? 'not-allowed' : 'pointer' }}>
+                <label htmlFor={`course-${course.courseId}`} style={{ flex: 1, cursor: isLocked ? 'not-allowed' : 'pointer' }}>
                     <h4 style={{ marginBottom: '0.25rem' }}>{course.name}</h4>
                     <p className="text-muted" style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
-                        {course.professor ? course.professor.name : 'TBA'}
+                        {course.faculty ? `${course.faculty.firstName} ${course.faculty.lastName}` : 'TBA'}
                     </p>
                     <p style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
                         {course.description}
@@ -29,9 +29,17 @@ function CourseCard({ course, isSelected, isLocked, missingPrereqs, onToggle }) 
                             Credits: {course.credits}
                         </p>
                     )}
-                    {isLocked && missingPrereqs.length > 0 && (
-                        <div className="text-danger" style={{ fontSize: '0.875rem', marginTop: '0.5rem' }}>
-                            🔒 Requires: {missingPrereqs.map(p => p.name).join(', ')}
+                    {course.prerequisites && course.prerequisites.length > 0 && (
+                        <div style={{ fontSize: '0.875rem', marginTop: '0.5rem' }}>
+                            <span className="text-muted">Prerequisites: </span>
+                            {course.prerequisites.map((p, index) => {
+                                const isMissing = missingPrereqs.some(mp => mp.prerequisite.courseId === p.prerequisite.courseId);
+                                return (
+                                    <span key={p.prerequisite.courseId} style={{ color: isMissing ? 'var(--danger)' : 'var(--success)' }}>
+                                        {p.prerequisite.name}{index < course.prerequisites.length - 1 ? ', ' : ''}
+                                    </span>
+                                );
+                            })}
                         </div>
                     )}
                 </label>

@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-The application will start at `http://localhost:5173`
+The application will start at `http://localhost:5174`
 
 ### Production Build
 
@@ -50,7 +50,7 @@ The frontend is configured to proxy API requests to the Spring Boot backend runn
 
 ### CORS
 
-The backend must have CORS enabled for `http://localhost:5173`. This is already configured in the Spring Boot `SecurityConfig.java`.
+The backend must have CORS enabled for `http://localhost:5174`. This is already configured in the Spring Boot `SecurityConfig.java`.
 
 ## 📁 Project Structure
 

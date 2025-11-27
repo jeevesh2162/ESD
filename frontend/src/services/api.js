@@ -21,16 +21,9 @@ export const studentAPI = {
     getCompletedCourses: () => api.get('/student/completed'),
 };
 
-// Admin APIs
-export const adminAPI = {
-    createStudent: (data) => api.post('/admin/students', data),
-    createProfessor: (data) => api.post('/admin/professors', data),
-    createCourse: (data) => api.post('/admin/courses', data),
-};
-
 // Auth APIs
 export const authAPI = {
-    mockLogin: () => api.get('/login/mock'),
+
     logout: async () => {
         try {
             // Call backend logout to destroy session
@@ -45,7 +38,7 @@ export const authAPI = {
             console.error('Logout error:', error);
         }
         // Always redirect to frontend login page
-        window.location.href = 'http://localhost:5173/login';
+        window.location.href = 'http://localhost:5174/login';
     },
 };
 

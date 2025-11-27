@@ -26,15 +26,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
         Optional<Student> studentOptional = studentRepository.findByEmail(email);
         if (studentOptional.isEmpty()) {
-            Student newStudent = new Student();
-            newStudent.setEmail(email);
-            // Split name into first and last name
-            String[] nameParts = name.split(" ", 2);
-            newStudent.setFirstName(nameParts[0]);
-            if (nameParts.length > 1) {
-                newStudent.setLastName(nameParts[1]);
-            }
-            studentRepository.save(newStudent);
+            throw new OAuth2AuthenticationException("User not found in database. Please contact admin.");
         }
 
         return oauth2User;

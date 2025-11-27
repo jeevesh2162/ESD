@@ -3,9 +3,11 @@ package com.ESD.demo.security;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -25,15 +27,18 @@ public class SecurityConfig {
                                 .cors(cors -> cors.configurationSource(corsConfigurationSource())) // Enable CORS
                                 .csrf(csrf -> csrf.disable()) // For simplicity in this demo
                                 .authorizeHttpRequests(auth -> auth
-                                                .requestMatchers("/", "/login.html", "/api/login/mock", "/logout")
+                                                .requestMatchers("/", "/logout")
                                                 .permitAll()
-                                                .requestMatchers("/api/admin/**").authenticated()
                                                 .anyRequest().authenticated())
+                                .exceptionHandling(e -> e
+                                                .authenticationEntryPoint(
+                                                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                                 .oauth2Login(oauth2 -> oauth2
-                                                .loginPage("/login.html")
                                                 .userInfoEndpoint(userInfo -> userInfo
                                                                 .userService(customOAuth2UserService))
-                                                .defaultSuccessUrl("http://localhost:5173", true))
+                                                .defaultSuccessUrl("http://localhost:5174", true)
+                                                .failureHandler(new org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler(
+                                                                "http://localhost:5174/login?error=true")))
                                 .logout(logout -> logout
                                                 .logoutUrl("/logout")
                                                 .logoutSuccessHandler((request, response, authentication) -> {
@@ -51,7 +56,7 @@ public class SecurityConfig {
         @Bean
         public CorsConfigurationSource corsConfigurationSource() {
                 CorsConfiguration configuration = new CorsConfiguration();
-                configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
+                configuration.setAllowedOrigins(Arrays.asList("http://localhost:5174", "http://localhost:5174"));
                 configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
                 configuration.setAllowedHeaders(Arrays.asList("*"));
                 configuration.setAllowCredentials(true);

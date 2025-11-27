@@ -394,6 +394,12 @@ h6 { font-size: 1rem; }
   transform: scaleX(1);
 }
 
+.course-card.selected {
+  background: var(--gray-100);
+  border: 1px solid var(--gray-300);
+  opacity: 0.85;
+}
+
 .course-card.disabled {
   opacity: 0.6;
   background: var(--gray-100);

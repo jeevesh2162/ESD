@@ -36,8 +36,8 @@ function StudentDashboard() {
             // Try to load existing selection
             try {
                 const selectionRes = await courseAPI.getSelection();
-                if (selectionRes.data && selectionRes.data.courses) {
-                    setSelectedCourses(selectionRes.data.courses.map(c => c.id));
+                if (Array.isArray(selectionRes.data)) {
+                    setSelectedCourses(selectionRes.data.map(sc => sc.course.courseId));
                 }
             } catch (error) {
                 // No existing selection
@@ -59,13 +59,45 @@ function StudentDashboard() {
 
     const handleCourseToggle = (courseId, isChecked) => {
         if (isChecked) {
+            // Check prerequisites
+            const course = allCourses.find(c => c.courseId === courseId);
+            if (course && course.prerequisites) {
+                const missingPrereqs = course.prerequisites.filter(
+                    p => !completedCourses.some(c => c.courseId === p.prerequisite.courseId) && !selectedCourses.includes(p.prerequisite.courseId)
+                );
+                if (missingPrereqs.length > 0) {
+                    setAlert({
+                        type: 'warning',
+                        message: `Cannot select ${course.name}. Missing prerequisites: ${missingPrereqs.map(p => p.prerequisite.name).join(', ')}`
+                    });
+                    return;
+                }
+            }
+
             if (selectedCourses.length >= 6) {
                 setAlert({ type: 'warning', message: 'You can select a maximum of 6 courses.' });
                 return;
             }
             setSelectedCourses([...selectedCourses, courseId]);
         } else {
-            setSelectedCourses(selectedCourses.filter(id => id !== courseId));
+            // When deselecting, check if any selected courses depend on this one
+            const dependentCourses = selectedCourses.filter(id => {
+                const c = allCourses.find(course => course.courseId === id);
+                return c && c.prerequisites && c.prerequisites.some(p => p.prerequisite.courseId === courseId);
+            });
+
+            if (dependentCourses.length > 0) {
+                // Automatically deselect dependent courses
+                const dependentIds = dependentCourses;
+                const newSelection = selectedCourses.filter(id => id !== courseId && !dependentIds.includes(id));
+                setSelectedCourses(newSelection);
+                setAlert({
+                    type: 'info',
+                    message: `Deselected ${courseId} and its dependent courses: ${dependentCourses.map(id => allCourses.find(c => c.courseId === id).name).join(', ')}`
+                });
+            } else {
+                setSelectedCourses(selectedCourses.filter(id => id !== courseId));
+            }
         }
     };
 
@@ -80,10 +112,10 @@ function StudentDashboard() {
 
         // Check prerequisites - must be either completed OR selected in current selection
         for (const courseId of selectedCourses) {
-            const course = allCourses.find(c => c.id === courseId);
+            const course = allCourses.find(c => c.courseId === courseId);
             if (course && course.prerequisites) {
                 const missingPrereqs = course.prerequisites.filter(
-                    p => !completedCourses.some(c => c.id === p.id) && !selectedCourses.includes(p.id)
+                    p => !completedCourses.some(c => c.courseId === p.prerequisite.courseId) && !selectedCourses.includes(p.prerequisite.courseId)
                 );
                 if (missingPrereqs.length > 0) {
                     setAlert({
@@ -122,7 +154,7 @@ function StudentDashboard() {
 
     // Calculate available courses after loading check
     const availableCourses = allCourses.filter(
-        course => !completedCourses.some(c => c.id === course.id)
+        course => !completedCourses.some(c => c.courseId === course.courseId)
     );
 
     const selectionCount = selectedCourses.length;
@@ -171,16 +203,16 @@ function StudentDashboard() {
                                 // Check if prerequisites are met (either completed OR currently selected)
                                 const missingPrereqs = course.prerequisites
                                     ? course.prerequisites.filter(p =>
-                                        !completedCourses.some(c => c.id === p.id) &&
-                                        !selectedCourses.includes(p.id)
+                                        !completedCourses.some(c => c.courseId === p.prerequisite.courseId) &&
+                                        !selectedCourses.includes(p.prerequisite.courseId)
                                     )
                                     : [];
                                 const isLocked = missingPrereqs.length > 0;
-                                const isSelected = selectedCourses.includes(course.id);
+                                const isSelected = selectedCourses.includes(course.courseId);
 
                                 return (
                                     <CourseCard
-                                        key={course.id}
+                                        key={course.courseId}
                                         course={course}
                                         isSelected={isSelected}
                                         isLocked={isLocked}
