@@ -1,0 +1,516 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Selection - Academic ERP</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .course-card {
+            transition: transform 0.2s;
+        }
+
+        .course-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .disabled-course {
+            opacity: 0.6;
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="#">Academic ERP</a>
+            <div class="d-flex text-white">
+                <span id="userName" class="me-3">Loading...</span>
+                <a href="/logout" class="btn btn-sm btn-light text-primary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <h3>Course Selection</h3>
+                <p class="text-muted">Select between 4 and 6 courses for the upcoming semester.</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <div class="card bg-light">
+                    <div class="card-body py-2">
+                        <h5 class="mb-0">Selected: <span id="selectionCount" class="text-primary">0</span>/6</h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <form id="selectionForm">
+            <div class="row" id="coursesContainer">
+                <div class="col-12 text-center py-5" id="loadingSpinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-4 mb-5">
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary btn-lg px-5" id="submitBtn">Submit Selection</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // --- PLACEHOLDER DATA (Needed for the original logic to run without error) ---
+        // In a real application, this data would be fetched from an API in the init() function.
+        const allCourses = [
+            { id: 101, name: "Intro to Programming", professor: { name: "Dr. Smith" }, description: "Basic concepts of Python and algorithms.", prerequisites: [] },
+            { id: 201, name: "Data Structures", professor: { name: "Prof. Jones" }, description: "Arrays, lists, trees, and graph algorithms.", prerequisites: [{ id: 101, name: "Intro to Programming" }] },
+            { id: 301, name: "Database Systems", professor: { name: "Dr. Lee" }, description: "SQL, normalization, and database design.", prerequisites: [{ id: 101, name: "Intro to Programming" }] },
+            { id: 401, name: "Advanced Algorithms", professor: { name: "Prof. Miller" }, description: "Complex algorithm design and analysis.", prerequisites: [{ id: 201, name: "Data Structures" }] },
+            { id: 501, name: "Web Development", professor: { name: "Dr. Garcia" }, description: "HTML, CSS, JavaScript, and frameworks.", prerequisites: [] }
+        ];
+        const completedCourses = [{ id: 101, name: "Intro to Programming" }];
+        const currentSelection = [301]; // Example: Database Systems is pre-selected
+
+        // --- CORE FUNCTIONS ---
+
+        /**
+         * Renders all available courses onto the page, handling prerequisites and completion status.
+         */
+        function renderCourses() {
+            const container = document.getElementById('coursesContainer');
+            const spinner = document.getElementById('loadingSpinner');
+            // Hide the spinner once data is available/processed
+            if (spinner) {
+                spinner.style.display = 'none';
+            }
+            container.innerHTML = ''; // Clear previous content
+
+            allCourses.forEach(course => {
+                // Don't show completed courses
+                const isCompleted = completedCourses.some(c => c.id === course.id);
+                if (isCompleted) return;
+
+                // Check prerequisites
+                const missingPrereqs = course.prerequisites.filter(p =>
+                    !completedCourses.some(c => c.id === p.id)
+                );
+                const isLocked = missingPrereqs.length > 0;
+                const isSelected = currentSelection.includes(course.id);
+
+                const col = document.createElement('div');
+                col.className = 'col-md-6 col-lg-4 mb-3';
+
+                let prereqHtml = '';
+                if (isLocked) {
+                    const names = missingPrereqs.map(p => p.name).join(', ');
+                    // Using Bootstrap Icons (bi-lock)
+                    prereqHtml = `<div class="text-danger small mt-2"><i class="bi bi-lock-fill"></i> Requires: ${names}</div>`;
+                }
+
+                col.innerHTML = `
+                <div class="card h-100 course-card ${isLocked ? 'disabled-course' : ''}">
+                    <div class="card-body">
+                        <div class="form-check">
+                            <input class="form-check-input course-checkbox" type="checkbox" value="${course.id}"
+                                id="course-${course.id}" ${isSelected ? 'checked' : ''} ${isLocked ? 'disabled' : ''}
+                                onchange="updateCount()">
+                            <label class="form-check-label w-100" for="course-${course.id}">
+                                <h5 class="card-title mb-1">${course.name}</h5>
+                                <h6 class="card-subtitle mb-2 text-muted">${course.professor ? course.professor.name : 'TBA'}</h6>
+                                <p class="card-text small">${course.description}</p>
+                                ${prereqHtml}
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                `;
+                container.appendChild(col);
+            });
+            updateCount(); // Initial count update after rendering
+        }
+
+        /**
+         * Updates the counter for selected courses and changes its color based on validation rules (4-6 courses).
+         */
+        function updateCount() {
+            const checkboxes = document.querySelectorAll('.course-checkbox:checked');
+            const count = checkboxes.length;
+            const countEl = document.getElementById('selectionCount');
+            countEl.textContent = count;
+
+            if (count < 4 || count > 6) {
+                countEl.classList.remove('text-success');
+                countEl.classList.add('text-danger');
+            } else {
+                countEl.classList.remove('text-danger');
+                countEl.classList.add('text-success');
+            }
+        }
+
+        /**
+         * Displays a Bootstrap alert message.
+         */
+        function showAlert(type, message) {
+            const container = document.getElementById('alertContainer');
+            container.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            `;
+        }
+
+        /**
+         * Initial function to load data and render the page.
+         */
+        async function init() {
+            // In a real application, you would fetch all necessary data here:
+            // try {
+            //    const coursesRes = await fetch('/api/courses');
+            //    const completedRes = await fetch('/api/student/completed');
+            //    allCourses = await coursesRes.json();
+            //    completedCourses = await completedRes.json();
+            // } catch (e) {
+            //    showAlert('danger', 'Failed to load course data. Please try again.');
+            // }
+
+            // Assume data is loaded for this example
+            document.getElementById('userName').textContent = "John Doe";
+            renderCourses();
+        }
+
+        // --- EVENT LISTENERS ---
+
+        document.getElementById('selectionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const checkboxes = document.querySelectorAll('.course-checkbox:checked');
+            // Ensure values are parsed as integers if server expects numbers
+            const selectedIds = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
+
+            // Client-side validation
+            if (selectedIds.length < 4 || selectedIds.length > 6) {
+                showAlert('warning', 'Please select between 4 and 6 courses.');
+                return;
+            }
+
+            // Client-side prerequisite check (optional, server should handle ultimate validation)
+            for (const id of selectedIds) {
+                const course = allCourses.find(c => c.id === id);
+                if (course) {
+                    const missingPrereqs = course.prerequisites.filter(p =>
+                        !completedCourses.some(c => c.id === p.id)
+                    );
+                    if (missingPrereqs.length > 0) {
+                        const names = missingPrereqs.map(p => p.name).join(', ');
+                        showAlert('danger', `Cannot submit: You are missing prerequisites for ${course.name} (Requires: ${names}).`);
+                        return;
+                    }
+                }
+            }
+
+            // Disable button during submission
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+
+            try {
+                const res = await fetch('/api/courses/selection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ courseIds: selectedIds })
+                });
+
+                if (res.ok) {
+                    showAlert('success', 'Course selection saved successfully!');
+                } else {
+                    const msg = await res.text();
+                    showAlert('danger', 'Error: ' + msg);
+                }
+            } catch (error) {
+                showAlert('danger', 'Network error occurred.');
+            } finally {
+                // Re-enable button
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Selection';
+            }
+        });
+
+        // Initialize the page on load
+        init();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html> -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Selection - Academic ERP</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .course-card {
+            transition: transform 0.2s;
+        }
+
+        .course-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .disabled-course {
+            opacity: 0.6;
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="#">Academic ERP</a>
+            <div class="d-flex text-white">
+                <span id="userName" class="me-3">Loading...</span>
+                <a href="/logout" class="btn btn-sm btn-light text-primary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-md-8">
+                <h3>Course Selection</h3>
+                <p class="text-muted">Select between 4 and 6 courses for the upcoming semester.</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <div class="card bg-light">
+                    <div class="card-body py-2">
+                        <h5 class="mb-0">Selected: <span id="selectionCount" class="text-primary">0</span>/6</h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <form id="selectionForm">
+            <div class="row" id="coursesContainer">
+                <div class="col-12 text-center py-5" id="loadingSpinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-4 mb-5">
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary btn-lg px-5" id="submitBtn">Submit Selection</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // Use `let` or `var` to allow these variables to be updated by the API call in init()
+        let allCourses = [];
+        let completedCourses = [];
+        let currentSelection = [];
+
+        // --- CORE FUNCTIONS (kept the same logic) ---
+
+        function renderCourses() {
+            const container = document.getElementById('coursesContainer');
+            const spinner = document.getElementById('loadingSpinner');
+            if (spinner) {
+                spinner.style.display = 'none';
+            }
+            container.innerHTML = '';
+
+            // If no courses were loaded, display an error message
+            if (allCourses.length === 0) {
+                container.innerHTML = `<div class="col-12"><div class="alert alert-info">No courses available for selection.</div></div>`;
+                return;
+            }
+
+            allCourses.forEach(course => {
+                const isCompleted = completedCourses.some(c => c.id === course.id);
+                if (isCompleted) return;
+
+                const missingPrereqs = course.prerequisites.filter(p =>
+                    !completedCourses.some(c => c.id === p.id)
+                );
+                const isLocked = missingPrereqs.length > 0;
+                const isSelected = currentSelection.includes(course.id);
+
+                const col = document.createElement('div');
+                col.className = 'col-md-6 col-lg-4 mb-3';
+
+                let prereqHtml = '';
+                if (isLocked) {
+                    const names = missingPrereqs.map(p => p.name).join(', ');
+                    prereqHtml = `<div class="text-danger small mt-2"><i class="bi bi-lock-fill"></i> Requires: ${names}</div>`;
+                }
+
+                col.innerHTML = `
+                <div class="card h-100 course-card ${isLocked ? 'disabled-course' : ''}">
+                    <div class="card-body">
+                        <div class="form-check">
+                            <input class="form-check-input course-checkbox" type="checkbox" value="${course.id}"
+                                id="course-${course.id}" ${isSelected ? 'checked' : ''} ${isLocked ? 'disabled' : ''}
+                                onchange="updateCount()">
+                            <label class="form-check-label w-100" for="course-${course.id}">
+                                <h5 class="card-title mb-1">${course.name}</h5>
+                                <h6 class="card-subtitle mb-2 text-muted">${course.professor ? course.professor.name : 'TBA'}</h6>
+                                <p class="card-text small">${course.description}</p>
+                                ${prereqHtml}
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                `;
+                container.appendChild(col);
+            });
+            updateCount();
+        }
+
+        function updateCount() {
+            const checkboxes = document.querySelectorAll('.course-checkbox:checked');
+            const count = checkboxes.length;
+            const countEl = document.getElementById('selectionCount');
+            countEl.textContent = count;
+
+            if (count < 4 || count > 6) {
+                countEl.classList.remove('text-success');
+                countEl.classList.add('text-danger');
+            } else {
+                countEl.classList.remove('text-danger');
+                countEl.classList.add('text-success');
+            }
+        }
+
+        function showAlert(type, message) {
+            const container = document.getElementById('alertContainer');
+            container.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            `;
+        }
+
+        /**
+         * The crucial function that fetches all data from the backend.
+         */
+        async function init() {
+            try {
+                // 1. Fetch all courses available in the system
+                const coursesRes = await fetch('/api/courses');
+                // 2. Fetch courses the currently logged-in student has completed
+                const completedRes = await fetch('/api/student/completed');
+                // 3. (Optional) Fetch the student's current selection, if they started one previously
+                const selectionRes = await fetch('/api/courses/selection');
+
+                if (!coursesRes.ok || !completedRes.ok) {
+                    throw new Error("Failed to load initial course data.");
+                }
+
+                // Parse the JSON responses
+                allCourses = await coursesRes.json();
+                completedCourses = await completedRes.json();
+
+                if (selectionRes.ok) {
+                    const selectionData = await selectionRes.json();
+                    // Assuming selectionData is an array of course IDs
+                    currentSelection = selectionData.map(c => c.id || c);
+                }
+
+                // Example: set a dummy user name once data loads
+                document.getElementById('userName').textContent = "John Doe";
+
+            } catch (error) {
+                console.error('Initialization Error:', error);
+                showAlert('danger', 'Failed to load course data. Please ensure the backend server is running and the API endpoints are available.');
+
+                // Display a failure message instead of the spinner
+                const container = document.getElementById('coursesContainer');
+                const spinner = document.getElementById('loadingSpinner');
+                if (spinner) spinner.style.display = 'none';
+                container.innerHTML = `<div class="col-12"><div class="alert alert-danger" role="alert"><strong>Error!</strong> Could not connect to the course server.</div></div>`;
+
+                return; // Stop initialization if data failed to load
+            }
+
+            // Render the courses after successfully loading the data
+            renderCourses();
+        }
+
+        // --- EVENT LISTENERS (No changes needed here) ---
+
+        document.getElementById('selectionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const checkboxes = document.querySelectorAll('.course-checkbox:checked');
+            const selectedIds = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
+
+            if (selectedIds.length < 4 || selectedIds.length > 6) {
+                showAlert('warning', 'Please select between 4 and 6 courses.');
+                return;
+            }
+
+            for (const id of selectedIds) {
+                const course = allCourses.find(c => c.id === id);
+                if (course) {
+                    const missingPrereqs = course.prerequisites.filter(p =>
+                        !completedCourses.some(c => c.id === p.id)
+                    );
+                    if (missingPrereqs.length > 0) {
+                        const names = missingPrereqs.map(p => p.name).join(', ');
+                        showAlert('danger', `Cannot submit: You are missing prerequisites for ${course.name} (Requires: ${names}).`);
+                        return;
+                    }
+                }
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+
+            try {
+                const res = await fetch('/api/courses/selection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ courseIds: selectedIds })
+                });
+
+                if (res.ok) {
+                    showAlert('success', 'Course selection saved successfully!');
+                } else {
+                    const msg = await res.text();
+                    showAlert('danger', 'Error: ' + msg);
+                }
+            } catch (error) {
+                showAlert('danger', 'Network error occurred. Check server connection.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Submit Selection';
+            }
+        });
+
+        // Initialize the page on load
+        init();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>
